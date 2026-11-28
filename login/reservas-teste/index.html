@@ -541,6 +541,7 @@ button,a,label,summary,.mrow{touch-action:manipulation}
 @media (min-width:1900px){ body{zoom:1.15} }
 .discbox{display:grid;gap:10px;background:var(--warn-soft);border-radius:10px;padding:10px 12px;font-size:13.5px}
 .discbox .link{background:none;border:0;padding:0;color:var(--accent);font:inherit;font-weight:700;text-align:left;text-decoration:underline;cursor:pointer}
+.mailchk{display:flex;gap:9px;align-items:flex-start;font-size:13.5px;line-height:1.4;cursor:pointer;text-align:left;margin-top:10px}.mailchk input{width:18px;height:18px;margin:1px 0 0;flex:0 0 auto;accent-color:var(--accent)}
 .teststrip{background:#2A2F3A;color:#C9D3E6;font-size:12.5px}
 .tsin{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-block:6px}
 .tsin b{letter-spacing:.1em;font-size:11px}
@@ -789,7 +790,7 @@ function ask({title, text = "", ok = "Confirmar", cancel = "Voltar", danger = tr
       <div class="askic${danger?" d":""}" aria-hidden="true">!</div>
       <h2 id="askT">${esc(title)}</h2>${text ? `<p id="askD">${text}</p>` : ""}
       <div class="askbtns"><button type="button" class="btn" id="askNo">${esc(cancel)}</button><button type="button" class="btn ${danger?"dangerbtn":"pri"}" id="askYes">${esc(ok)}</button></div></div></div>`;
-    const done = v => { root.innerHTML = ""; document.removeEventListener("keydown", key, true); try { prevFocus && prevFocus.focus(); } catch(_){} resolve(v); };
+    const done = v => { const mc = root.querySelector("#askMail"); S.askMail = !!(v && mc && mc.checked); root.innerHTML = ""; document.removeEventListener("keydown", key, true); try { prevFocus && prevFocus.focus(); } catch(_){} resolve(v); };
     const key = e => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); done(false); } };
     document.addEventListener("keydown", key, true);
     root.querySelector("#askNo").addEventListener("click", () => done(false));
@@ -864,6 +865,13 @@ const monthAdj = (r, m) => r && r.monthAdj && r.monthAdj[m] && r.monthAdj[m].val
 const baseVal = (r, m) => { const h = (r && r.monthlyHist) || []; let v = null; for (const x of [...h].sort((a,b) => a.from.localeCompare(b.from))) if (x.from <= m) v = Number(x.value)||0; return v != null ? v : Number(r.monthly)||0; };
 const monthVal = (r, m) => { const a = monthAdj(r, m); return a ? Number(a.value)||0 : baseVal(r, m); };
 const discTxt = (x, base) => { const d = (Number(base)||0) - (Number(x.value)||0); return d > 0 ? ` · desconto de ${brl(d)}${x.why ? ` (${esc(x.why)})` : ""}` : ""; };
+/* e-mails (no site: Supabase + Resend; na prévia só avisa) */
+const emailOf = x => (x && x.email) || ((x && x.clientId && S.clientsReg.find(c => c.id === x.clientId)) || {}).email || "";
+const mailChk = (id, email, txt) => email ? `<label class="mailchk"><input type="checkbox" id="${id}"> <span>${txt} <b>${esc(email)}</b></span></label>` : `<p class="muted" style="margin:0;font-size:12.5px">Sem e-mail no cadastro deste cliente para mandar recibo.</p>`;
+async function sendMail(tipo, body, okMsg){
+  if (typeof window.__mail !== "function") { if (okMsg) toast("Na prévia o e-mail não sai de verdade. No site ele é enviado."); return; }
+  try { await window.__mail(tipo, body); if (okMsg) toast(okMsg); } catch(e) { toast("O e-mail não foi enviado: " + e.message); }
+}
 const methodOf = pays => pays.length > 1 ? "misto" : (pays[0] || {}).m || "pix";
 
 /* ---------- Render ---------- */
@@ -1091,8 +1099,9 @@ function quickBk(b){
     $("#qPay",root)?.addEventListener("click", () => isCaixa() ? noteModal({ref:`bk:${b.id}`, value:b.price}) : payBkModal(b));
     $("#qEdit",root).addEventListener("click", () => bookingModal(b));
     $("#qDel",root).addEventListener("click", async () => {
-      if (!await ask({title:"Cancelar esta reserva?", text:`<b>${esc(b.clientName || "Reserva")}</b> · ${brDate(b.date)} às ${tm(minOf(b))} · ${esc(courtName(b.court))}. O horário volta a ficar livre na agenda e no site.`, ok:"Cancelar reserva", cancel:"Manter reserva"})) return;
-      if (await write(() => S.db.doc("bookings/" + b.id).update({status:"cancelado", cancelledAt:new Date().toISOString(), cancelledBy:"gestao"}), "Reserva cancelada. O horário ficou livre.")) closeModal();
+      if (!await ask({title:"Cancelar esta reserva?", text:`<b>${esc(b.clientName || "Reserva")}</b> · ${brDate(b.date)} às ${tm(minOf(b))} · ${esc(courtName(b.court))}. O horário volta a ficar livre na agenda e no site.${b.kind !== "bloqueio" && emailOf(b) ? mailChk("askMail", emailOf(b), "Avisar o cliente por e-mail:") : ""}`, ok:"Cancelar reserva", cancel:"Manter reserva"})) return;
+      const avisar = S.askMail;
+      if (await write(() => S.db.doc("bookings/" + b.id).update({status:"cancelado", cancelledAt:new Date().toISOString(), cancelledBy:"gestao"}), "Reserva cancelada. O horário ficou livre.")) { closeModal(); if (avisar) sendMail("cancelamento-arena", {id:b.id}, `Cliente avisado por e-mail (${emailOf(b)}).`); }
     });
   });
 }
@@ -1235,6 +1244,9 @@ function vFinanceiro(){
   const noCpf = rc.filter(r => !docOk(r.cpf));
   const pendBk = activeBk().filter(b => !b.paid && b.kind !== "bloqueio" && b.date <= today());
   const dues = recDues(monthOf(today())), pendRec = dues.filter(x => x.overdue), soonRec = dues.filter(x => !x.overdue);
+  const cancM = S.bookings.filter(b => b.status === "cancelado" && b.kind !== "bloqueio" && monthOf(b.date) === m), cancCli = cancM.filter(b => b.cancelledBy === "cliente").length;
+  const faltM = activeBk().filter(b => b.noShow && monthOf(b.date) === m);
+  const perdido = [...cancM, ...faltM].reduce((t,b) => t + (Number(b.price)||0), 0);
   const monthBk = activeBk().filter(b => monthOf(b.date) === m && b.kind !== "bloqueio").sort((a,b) => a.date.localeCompare(b.date) || minOf(a) - minOf(b));
   const bkGot = monthBk.filter(b => b.paid).reduce((t,b) => t + (Number(b.price)||0), 0), bkAll = monthBk.reduce((t,b) => t + (Number(b.price)||0), 0);
   const bkRows = monthBk.map(b => { const fut = b.date > today();
@@ -1281,6 +1293,7 @@ function vFinanceiro(){
   <section class="stats">
     <div class="panel stat"><span class="lbl">Recebido em ${esc(monthLabel(m))}</span><span class="v">${brl(sum(rc))}</span><span class="s">${rc.length} recebimentos · avulsos e eventos ${brl(sum(av))} · mensalidades ${brl(sum(me))}</span></div>
     <div class="panel stat"><span class="lbl">De meses anteriores</span><span class="v">${brl(sum(older))}</span><span class="s">${older.length} jogos ou mensalidades antigos pagos neste mês</span></div>
+    <div class="panel stat"><span class="lbl">Cancelamentos e faltas · ${esc(monthLabel(m))}</span><span class="v">${cancM.length + faltM.length}</span><span class="s">${cancM.length} ${cancM.length === 1 ? "cancelamento" : "cancelamentos"} (${cancCli} pelo cliente, ${cancM.length - cancCli} pela Arena) · ${faltM.length} ${faltM.length === 1 ? "falta" : "faltas"} · ${brl(perdido)} em horários que não aconteceram</span></div>
     <div class="panel stat"><span class="lbl">Ainda a receber (todos os meses)</span><span class="v" style="color:var(--warn)">${brl(sum(pendBk.map(b => ({value:b.price}))) + sum(pendRec))}</span><span class="s">${pendBk.length} jogos e eventos + ${pendRec.length} mensalidades vencidas${soonRec.length ? ` · ${soonRec.length} mensalidades a vencer dia ${S.cfg.dueDay} (${brl(sum(soonRec))})` : ""}</span></div>
   </section>
   <div class="panel tblwrap"><div class="ph"><h2>A receber · todos os meses</h2><span class="pill warn">${pendItems.length}</span><span class="spacer"></span><b style="color:var(--warn)">${brl(sum(pendBk.map(b => ({value:b.price}))) + sum(pendRec))}</b></div>
@@ -1557,8 +1570,9 @@ function bookingModal(b, preset){
     });
     const cb = $("#bkCancel",root);
     cb && cb.addEventListener("click", async () => {
-      if (!await ask({title:"Cancelar esta reserva?", text:`<b>${esc(b.clientName || "Reserva")}</b> · ${brDate(b.date)} às ${tm(minOf(b))} · ${esc(courtName(b.court))}. O horário volta a ficar livre na agenda e no site.`, ok:"Cancelar reserva", cancel:"Manter reserva"})) return;
-      if (await write(() => S.db.doc("bookings/" + b.id).update({status:"cancelado", cancelledAt:new Date().toISOString(), cancelledBy:"gestao"}), "Reserva cancelada. O horário ficou livre.")) closeModal();
+      if (!await ask({title:"Cancelar esta reserva?", text:`<b>${esc(b.clientName || "Reserva")}</b> · ${brDate(b.date)} às ${tm(minOf(b))} · ${esc(courtName(b.court))}. O horário volta a ficar livre na agenda e no site.${b.kind !== "bloqueio" && emailOf(b) ? mailChk("askMail", emailOf(b), "Avisar o cliente por e-mail:") : ""}`, ok:"Cancelar reserva", cancel:"Manter reserva"})) return;
+      const avisar = S.askMail;
+      if (await write(() => S.db.doc("bookings/" + b.id).update({status:"cancelado", cancelledAt:new Date().toISOString(), cancelledBy:"gestao"}), "Reserva cancelada. O horário ficou livre.")) { closeModal(); if (avisar) sendMail("cancelamento-arena", {id:b.id}, `Cliente avisado por e-mail (${emailOf(b)}).`); }
     });
   });
 }
@@ -1586,7 +1600,8 @@ function recModal(r, date, comp, pre = {}){
         <label class="f"><span class="lbl">Data do pagamento</span><input type="date" id="rDay" value="${pre.day || today()}"></label></div>
         <div class="f"><span class="lbl">Forma de pagamento</span>${splitHTML(pre.pays && pre.pays.length ? pre.pays : [{m:"pix", v:Number(pre.value ?? monthVal(r, m))||0}])}</div>
         <div class="discbox" id="rDiscBox" hidden><span id="rDisc"></span><label class="f"><span class="lbl">Motivo (opcional)</span><input type="text" id="rWhy" value="${esc((monthAdj(r, m) || {}).why || "")}" placeholder="Ex.: última semana do ano sem jogo"></label>
-          <button type="button" class="link" id="rAdj" style="justify-self:start">Só ajustar o valor de ${esc(monthLabel(m))}, sem registrar pagamento</button></div>` : ""}
+          <button type="button" class="link" id="rAdj" style="justify-self:start">Só ajustar o valor de ${esc(monthLabel(m))}, sem registrar pagamento</button></div>
+        ${mailChk("rMail", emailOf(r), "Enviar recibo por e-mail para")}` : ""}
     </div>
     <div class="mf">
       ${date ? `<button class="btn" id="rSkip">Liberar só ${short(date)}</button>` : ""}
@@ -1602,7 +1617,7 @@ function recModal(r, date, comp, pre = {}){
     $("#rAdj",root)?.addEventListener("click", async () => { const val = Number($("#rVal",root).value)||0, adj = {...(r.monthAdj||{})};
       if (val === baseVal(r, m)) delete adj[m]; else adj[m] = {value:val, why:$("#rWhy",root).value.trim(), at:new Date().toISOString()};
       if (await write(() => docSet({...(r.payments||{})}, adj), val === baseVal(r, m) ? `Valor de ${monthLabel(m)} voltou para a mensalidade fixa.` : `Valor de ${monthLabel(m)} ajustado para ${brl(val)}.`)) closeModal(); });
-    $("#rPay",root)?.addEventListener("click", async () => { const spErr = sp.check(); if (spErr) { toast(spErr); return; } const pays = sp.read(); const p = {...(r.payments||{}), [m]:{method:methodOf(pays), pays, at:$("#rDay",root).value || today(), regAt:new Date().toISOString(), value:Number($("#rVal",root).value)||0, base:baseVal(r, m), ...($("#rWhy",root) && $("#rWhy",root).value.trim() ? {why:$("#rWhy",root).value.trim()} : {})}}; if (await write(async () => { await docSet(p); if (pre.noteId) await resolveNote(pre.noteId, "baixa"); }, "Pagamento registrado.")) closeModal(); });
+    $("#rPay",root)?.addEventListener("click", async () => { const spErr = sp.check(); if (spErr) { toast(spErr); return; } const pays = sp.read(); const p = {...(r.payments||{}), [m]:{method:methodOf(pays), pays, at:$("#rDay",root).value || today(), regAt:new Date().toISOString(), value:Number($("#rVal",root).value)||0, base:baseVal(r, m), ...($("#rWhy",root) && $("#rWhy",root).value.trim() ? {why:$("#rWhy",root).value.trim()} : {})}}; if (await write(async () => { await docSet(p); if (pre.noteId) await resolveNote(pre.noteId, "baixa"); }, "Pagamento registrado.")) { const rec = $("#rMail",root) && $("#rMail",root).checked; closeModal(); if (rec) sendMail("recibo", {col:"recurring", id:r.id, mes:m}, `Recibo enviado para ${emailOf(r)}.`); } });
     $("#rUnpay",root)?.addEventListener("click", async () => { if (!await ask({title:"Desfazer o pagamento desta mensalidade?", text:`Mensalidade de <b>${esc(monthLabel(m))}</b> de ${esc(r.clientName)}. O valor sai do Financeiro e volta para a lista a receber.`, ok:"Desfazer pagamento"})) return; const p = {...(r.payments||{})}; delete p[m]; if (await write(() => docSet(p), "Pagamento desfeito.")) closeModal(); });
     $("#rSkip",root)?.addEventListener("click", async () => { if (!await ask({title:`Liberar o horário de ${short(date)}?`, text:`${esc(r.clientName)} não joga neste dia e o horário fica livre para outra reserva. Os outros dias do mensalista continuam iguais.`, ok:"Liberar horário", danger:false})) return; if (await write(() => S.db.doc("skips/" + r.id + "__" + date).set({recId:r.id, date}), `Horário de ${short(date)} liberado.`)) closeModal(); });
     $("#rEdit",root).addEventListener("click", () => recEditModal(r));
@@ -1764,7 +1779,8 @@ function payBkModal(b, pre = {}){
       <div class="g2"><label class="f"><span class="lbl">Valor recebido (R$)</span><input type="number" id="pVal" value="${Number(pre.value ?? b.price)||0}" min="0" step="5"></label>
       <label class="f"><span class="lbl">Data do pagamento</span><input type="date" id="pDay" value="${pre.day || today()}"></label></div>
       <div class="f"><span class="lbl">Forma de pagamento</span>${splitHTML(pre.pays && pre.pays.length ? pre.pays : [{m:"pix", v:Number(pre.value ?? b.price)||0}])}</div>
-      ${b.cpf ? "" : `<label class="f"><span class="lbl">CPF ou CNPJ do cliente (para a nota)</span><input type="text" id="pCpf" inputmode="numeric" placeholder="Opcional" autocomplete="off"></label>`}</div>
+      ${b.cpf ? "" : `<label class="f"><span class="lbl">CPF ou CNPJ do cliente (para a nota)</span><input type="text" id="pCpf" inputmode="numeric" placeholder="Opcional" autocomplete="off"></label>`}
+      ${mailChk("pMail", emailOf(b), "Enviar recibo por e-mail para")}</div>
     <div class="mf"><span class="spacer"></span><button class="btn ghost" data-close>Fechar</button><button class="btn pri" id="pOk">Confirmar recebimento</button></div>`, root => {
     const sp = bindSplit(root, "#pVal");
     $("#pCpf",root)?.addEventListener("input", e => e.target.value = maskDoc(e.target.value));
@@ -1772,7 +1788,7 @@ function payBkModal(b, pre = {}){
       const cpf = ($("#pCpf",root)||{}).value || ""; if (cpf && !docOk(cpf)) { toast("O CPF ou CNPJ informado não é válido."); return; }
       const spErr = sp.check(); if (spErr) { toast(spErr); return; } const pays = sp.read();
       const upd = {paid:true, method:methodOf(pays), pays, price:Number($("#pVal",root).value)||0, paidAt:$("#pDay",root).value || today(), paidRegAt:new Date().toISOString()}; if (cpf) upd.cpf = cpf;
-      if (await write(async () => { if (cpf) upd.clientId = await upsertClient({name:b.clientName, cpf, phone:b.phone, email:b.email}); await S.db.doc("bookings/"+b.id).update(upd); if (pre.noteId) await resolveNote(pre.noteId, "baixa"); }, "Pagamento registrado.")) closeModal();
+      if (await write(async () => { if (cpf) upd.clientId = await upsertClient({name:b.clientName, cpf, phone:b.phone, email:b.email}); await S.db.doc("bookings/"+b.id).update(upd); if (pre.noteId) await resolveNote(pre.noteId, "baixa"); }, "Pagamento registrado.")) { const rec = $("#pMail",root) && $("#pMail",root).checked; closeModal(); if (rec) sendMail("recibo", {col:"bookings", id:b.id}, `Recibo enviado para ${emailOf(b)}.`); }
     });
   });
 }
@@ -2065,6 +2081,7 @@ function cancelPage(b0){
   $("#cYes", root)?.addEventListener("click", async () => {
     if (!b.id) return;
     if (!await write(() => S.db.doc("bookings/"+b.id).update({status:"cancelado", cancelledAt:new Date().toISOString(), cancelledBy:"cliente"}))) return;
+    sendMail("cancelamento", {id:b.id}, null);
     $("#cBody", root).innerHTML = `<h4>Reserva cancelada</h4><p class="muted" style="margin:0">Pronto. O horário de ${esc(cvShort(b.date))} às ${tm(m)} foi liberado e a Arena foi avisada por e-mail.</p><div class="row"><button class="btn" id="cArena">Ver aviso da Arena</button><button class="btn pri" data-close>Fechar</button></div>`;
     root.querySelectorAll("[data-close]").forEach(x => x.addEventListener("click", closeModal));
     $("#cArena", root).addEventListener("click", () => mailArena({...b, status:"cancelado"}));
@@ -2260,6 +2277,14 @@ async function start(){
   db.collection("cashnotes").onSnapshot(s => { S.notes = s.docs.map(d => ({id:d.id, ...d.data()})); if (!editing()) render(); }, fail);
   db.collection("skips").onSnapshot(s => { S.skips = new Set(s.docs.map(d => d.id)); S.loaded.sk = true; if (!editing()) render(); }, fail);
 }
+
+/* e-mails de verdade no site: Supabase Edge Function (endereço dynamic-function) + Resend */
+window.__mail = async (tipo, body) => {
+  const { data, error } = await supa.functions.invoke("dynamic-function", {body:{tipo, ...body}});
+  if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.erro) m = j.erro; } catch(_){} throw new Error(m); }
+  if (data && data.ok === false) throw new Error(data.erro || "falha no envio");
+  return data;
+};
 
 /* ---------- E-mail de confirmação real (Supabase Edge Function + Resend) ---------- */
 async function enviarConfirmacao(b, forcar){
