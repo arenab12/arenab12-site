@@ -642,6 +642,59 @@ th button{font-size:11px;font-weight:600;letter-spacing:.08em}
   .annual-section .annual-col-val{font-size:8px;letter-spacing:-.3px}
 }
 
+
+/* ═══════════ SELETOR DE MÊS NO TOPO (substitui a barra lateral) ═══════════ */
+.app-body{display:block!important}
+.monthbar{position:sticky;top:var(--topbar-h,62px);z-index:40;background:var(--bg);border-bottom:1px solid var(--border)}
+.mb-wrap{display:flex;align-items:center;gap:8px;padding:10px 24px;flex-wrap:wrap}
+.mb-arrow{width:34px;height:34px;border:1px solid var(--border);background:var(--surf);border-radius:8px;font-size:20px;line-height:1;color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:var(--f-body)}
+.mb-arrow:hover:not(:disabled){border-color:var(--border2);background:var(--surf2)}
+.mb-arrow:disabled{opacity:.35;cursor:default}
+.mb-short{display:none}
+.mb-name{white-space:nowrap;height:34px;padding:0 12px;border:1px solid var(--border);background:var(--surf);border-radius:8px;font:700 15px var(--f-body);color:var(--text);cursor:pointer;display:flex;align-items:center;gap:6px;width:200px;flex:none;justify-content:center}
+.mb-name:hover{border-color:var(--border2)}
+.mb-caret{font-size:11px;color:var(--muted)}
+.mb-res{font:600 13px var(--f-body);padding:5px 10px;border-radius:999px;white-space:nowrap}
+.mb-res.pos{background:var(--green-bg);color:var(--green)}
+.mb-res.neg{background:var(--red-bg);color:var(--red)}
+.mb-cnt{font-size:12px;color:var(--muted)}
+.mb-today{height:30px;padding:0 10px;border:1px solid var(--orange);color:var(--orange);background:transparent;border-radius:999px;font:600 12px var(--f-body);cursor:pointer}
+.mb-today:hover{background:var(--orange-bg)}
+.mb-clear{margin-left:auto;height:30px;padding:0 10px;border:1px solid var(--border);background:transparent;color:var(--red);border-radius:8px;font:500 12px var(--f-body);cursor:pointer;display:flex;align-items:center;gap:6px}
+.mb-clear:hover{background:var(--red-bg);border-color:var(--red)}
+.mb-clear svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mb-grid{position:absolute;left:24px;top:calc(100% - 4px);background:var(--surf);border:1px solid var(--border);border-radius:12px;box-shadow:0 10px 30px rgba(28,26,23,.14);padding:10px;display:grid;grid-template-columns:repeat(4,86px);gap:6px}
+.mb-grid[hidden]{display:none}
+.mb-cell{border:1px solid var(--border);background:var(--surf);border-radius:8px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;font-family:var(--f-body)}
+.mb-cell:hover{border-color:var(--border2);background:var(--surf2)}
+.mb-cell.today{border-color:var(--orange)}
+.mb-cell.active{background:var(--text);border-color:var(--text)}
+.mb-cell.active .mb-cell-m{color:#fff}
+.mb-cell-m{font-size:13px;font-weight:600;color:var(--text)}
+.mb-cell-r{font:500 11px var(--f-mono)}
+.mb-cell-r.pos{color:var(--green)}.mb-cell-r.neg{color:var(--red)}
+.mb-cell.active .mb-cell-r.pos{color:#7fd8a2}.mb-cell.active .mb-cell-r.neg{color:#ff9d93}
+.mb-cell.empty .mb-cell-r{color:var(--muted2)}
+.main{padding-left:24px!important}
+/* Gráfico "Visão anual" clicável */
+button.annual-col{border:0;background:transparent;font:inherit;color:inherit;cursor:pointer;border-radius:6px}
+button.annual-col:hover{background:var(--surf2)}
+button.annual-col.act,button.annual-col.act:hover{background:var(--orange-bg)}
+@media (max-width:760px){
+  .mb-wrap{padding:8px 10px;gap:6px}
+  .mb-name{width:118px;flex:none;font-size:14px;padding:0 6px}
+  .mb-cnt{display:none}
+  .mb-year{display:none}
+  .mb-full{display:none}
+  .mb-short{display:inline}
+  .mb-res,.mb-today,.mb-arrow,.mb-clear{flex:none}
+  .mb-clear .lbl{display:none}
+  .mb-clear{margin-left:0;padding:0 8px}
+  .mb-grid{left:10px;right:10px;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .main{padding:12px 10px 90px!important}
+}
+@media (max-width:600px){ .monthbar{position:relative;top:auto} }
+
 </style>
 </head>
 <body>
@@ -727,8 +780,8 @@ window.b12Check = async function(){
 </div>
 
 <div class="app-body">
-  <!-- MONTH NAV (barra lateral no desktop, faixa horizontal no celular) -->
-  <aside class="monthnav" id="monthNav"></aside>
+  <!-- SELETOR DE MÊS (faixa no topo: setas, nome do mês com grade 4x3, resultado) -->
+  <div class="monthbar" id="monthNav"></div>
 
   <!-- MAIN -->
   <div class="main" id="mainContent"></div>
@@ -1206,31 +1259,55 @@ function renderNav(){
   const nav=document.getElementById('monthNav');
   const annSums=MESES_SHORT.map((_,i)=>computeSummary(txnsForMonth(i)));
   const hasM=MESES_SHORT.map((_,i)=>txnsForMonth(i).length>0);
-  nav.innerHTML=`<div>
-  <div class="mnav-title">MESES ${currentYear}</div>
-  <div class="mnav-left">
+  const now=new Date(), isCurYear=currentYear===now.getFullYear(), curM=now.getMonth();
+  const s=annSums[selMonth], has=hasM[selMonth], neg=s.lucro<0;
+  const n=txnsForMonth(selMonth).length;
+  const resK=v=>(v>0?'+':v<0?'−':'')+Math.abs(Math.round(v/1000))+'k';
+  nav.innerHTML=`<div class="mb-wrap">
+    <button class="mb-arrow" onclick="goMonth(-1)" ${selMonth===0?'disabled':''} aria-label="Mês anterior">‹</button>
+    <button class="mb-name" onclick="toggleMonthGrid(event)" aria-expanded="false" title="Escolher mês">
+      ${MESES_FULL[selMonth]}<span class="mb-year"> ${currentYear}</span><span class="mb-caret">▾</span>
+    </button>
+    <button class="mb-arrow" onclick="goMonth(1)" ${selMonth===11?'disabled':''} aria-label="Próximo mês">›</button>
+    ${has?`<span class="mb-res ${neg?'neg':'pos'}" title="Lucro do mês: ${neg?'−':'+'}${fmtFull(s.lucro)}"><span class="mb-full">${neg?'−':'+'}${fmtFull(s.lucro)}</span><span class="mb-short">${resK(s.lucro)}</span></span><span class="mb-cnt">${n} lanç.</span>`:'<span class="mb-cnt">sem lançamentos</span>'}
+    ${isCurYear&&selMonth!==curM?`<button class="mb-today" onclick="selectMonth(${curM})"><span class="mb-full">Mês atual</span><span class="mb-short">Hoje</span></button>`:''}
+    <button class="mb-clear" onclick="clearMonthConfirm()" title="Apagar todos os lançamentos de ${MESES_FULL[selMonth]}" aria-label="Limpar mês">
+      <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg><span class="lbl">Limpar mês</span>
+    </button>
+  </div>
+  <div class="mb-grid" id="monthGrid" hidden>
     ${MESES_SHORT.map((m,i)=>{
-      const has=hasM[i], s=annSums[i];
-      const neg=s.lucro<0;
-      const n=txnsForMonth(i).length;
-      // Resultado do mês em milhares (mesma regra do gráfico "Visão Anual")
-      const res=(s.lucro>0?'+':'')+Math.round(s.lucro/1000)+'k';
-      return `<button class="mnav-btn${i===selMonth?' active':''}" onclick="selMonth=${i};renderNav();renderMain()" title="${MESES_FULL[i]}${has?` — ${n} lançamento${n===1?'':'s'}`:''}">
-        <span class="mnav-row">
-          <span>${m}${has?`<span class="${neg?'dot neg':'dot'}"></span>`:''}</span>
-          ${has?`<span class="mnav-res ${neg?'neg':'pos'}">${res}</span>`:''}
-        </span>
-        ${has?`<span class="cnt">${n}<span class="cnt-l"> lanç.</span></span>`:''}
+      const a=annSums[i], h=hasM[i];
+      return `<button class="mb-cell${i===selMonth?' active':''}${h?'':' empty'}${isCurYear&&i===curM?' today':''}" onclick="selectMonth(${i})">
+        <span class="mb-cell-m">${m}</span>
+        <span class="mb-cell-r ${a.lucro<0?'neg':'pos'}">${h?resK(a.lucro):'—'}</span>
       </button>`;
     }).join('')}
-  </div>
-  </div>
-  <div class="mnav-right">
-    <button class="btn-danger-sm" onclick="clearMonthConfirm()" title="Apagar todos os lançamentos de ${MESES_FULL[selMonth]}">
-      <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
-      Limpar mês
-    </button>
   </div>`;
+}
+function selectMonth(i){
+  selMonth=i; renderNav(); renderMain();
+}
+function goMonth(d){
+  const m=selMonth+d; if(m<0||m>11) return; selectMonth(m);
+}
+function toggleMonthGrid(ev){
+  if(ev) ev.stopPropagation();
+  const g=document.getElementById('monthGrid'); if(!g) return;
+  g.hidden=!g.hidden;
+  const b=document.querySelector('.mb-name'); if(b) b.setAttribute('aria-expanded',String(!g.hidden));
+}
+document.addEventListener('click',e=>{
+  const g=document.getElementById('monthGrid');
+  if(g&&!g.hidden&&!e.target.closest('#monthNav')) g.hidden=true;
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){const g=document.getElementById('monthGrid'); if(g) g.hidden=true;}
+});
+// Clique numa coluna do gráfico "Visão anual": vai para aquele mês e volta ao topo
+function pickAnnualMonth(i){
+  selectMonth(i);
+  try{ window.scrollTo({top:0,behavior:'smooth'}); }catch(e){ window.scrollTo(0,0); }
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -1317,14 +1394,14 @@ function renderDash(){
         const inH=a.totalIn>0?Math.max(2,Math.round(a.totalIn/maxA*64)):2;
         const outH=a.totalOut>0?Math.max(2,Math.round(a.totalOut/maxA*64)):2;
         const isAct=i===selMonth;
-        return `<div class="annual-col${isAct?' act':''}">
+        return `<button type="button" class="annual-col${isAct?' act':''}" onclick="pickAnnualMonth(${i})" title="Ver ${MESES_FULL[i]}">
           <div class="bar-pair">
             <div class="bar-in" style="height:${inH}px"></div>
             <div class="bar-out" style="height:${outH}px"></div>
           </div>
           <div class="annual-col-label" style="${isAct?'color:var(--orange)':''}">${MESES_SHORT[i]}</div>
           <div class="annual-col-val">${a.lucro!==0?(a.lucro>0?'+':'')+Math.round(a.lucro/1000)+'k':''}</div>
-        </div>`;
+        </button>`;
       }).join('')}
     </div>
   </div>
