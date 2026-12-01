@@ -148,8 +148,30 @@ table.list.stack{min-width:0}
 .pill.bad{background:var(--bad-soft);color:var(--bad)}
 .pill select{appearance:none;background:transparent;border:0;color:inherit;font:inherit;font-weight:700;padding:0}
 
+/* controle de mensalidades */
+.stat.ok .v{color:var(--ok)}
+.stat.bad .v{color:var(--bad)}
+.stat.bad{border-color:var(--bad)}
+.banner.ok{background:var(--ok-soft);color:var(--ok)}
+nav.tabs .count.bad,nav.tabs button[aria-current="true"] .count.bad{background:var(--bad);color:#fff}
+.chip{border:1px solid transparent;background:var(--bad-soft);color:var(--bad);font-weight:600;font-size:12px;padding:3px 10px;border-radius:99px;cursor:pointer;white-space:nowrap;margin:2px 4px 2px 0}
+.chip:hover{border-color:var(--bad)}
+span.chip{cursor:default}
+span.chip:hover{border-color:transparent}
+.chips{display:flex;flex-wrap:wrap;justify-content:flex-start}
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tools input[type=search]{width:190px}
+.bad-txt{color:var(--bad)}
+.late-note{font-size:11.5px;color:var(--bad);margin-top:1px}
+.pill.mute{background:var(--surface-2);color:var(--muted)}
+.setup{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.setup input[type=month]{width:150px;padding:5px 8px}
+a.btn{text-decoration:none;display:inline-block;color:inherit}
+a.btn.disabled{opacity:.45;pointer-events:none}
+@media (max-width:560px){ .tools input[type=search]{width:100%} .tools{width:100%} .tools .seg{width:100%} .tools .seg button{flex:1 1 auto;padding:7px 6px;font-size:12px} }
+
 /* form fields */
-input[type=date],input[type=month],input[type=text],input[type=tel],input[type=number],select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:0;width:100%}
+input[type=date],input[type=month],input[type=text],input[type=tel],input[type=search],input[type=number],select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:0;width:100%}
 .f{display:grid;gap:5px;min-width:0}
 .f > label{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -258,16 +280,47 @@ input[type=date],input[type=month],input[type=text],input[type=tel],input[type=n
   <section id="panel-mensalidades" hidden>
     <div class="row">
       <div style="flex:1;min-width:220px">
-        <h1>Mensalidades do mês</h1>
-        <p class="muted" style="margin:4px 0 0;max-width:62ch;font-size:13px">Um aluno por linha, gerado sozinho a partir do cadastro. Registre o pagamento quando o dinheiro daquele aluno cair na conta.</p>
+        <h1>Mensalidades</h1>
+        <p class="muted" style="margin:4px 0 0;max-width:68ch;font-size:13px">Um aluno por linha, gerado sozinho a partir do cadastro. Vence todo dia <span id="dueDayTxt">10</span>. Registre o pagamento quando o dinheiro cair na conta; o que passar do vencimento aparece como atraso, inclusive de meses anteriores.</p>
       </div>
     </div>
-    <div class="banner info" id="banner-mensalidades" hidden>Visão da Arena: <b>somente leitura</b>. Quem registra os pagamentos é a escola — a Arena confere pelo Resumo.</div>
+    <div class="banner info" id="banner-mensalidades" hidden>Visão da Arena: <b>somente leitura</b>. Quem registra o pagamento é a escola — a Arena confere pelo Resumo.</div>
+
+    <div id="mensStats" class="stats"></div>
+
+    <div class="panel" id="atrasadosPanel">
+      <div class="ph">
+        <h2>Em atraso</h2>
+        <span class="muted" id="atrasadosResumo" style="font-size:12.5px"></span>
+        <span class="spacer"></span>
+        <button class="btn sm" id="btnCopiarAtrasados" onclick="copiarListaAtrasados()">Copiar lista</button>
+      </div>
+      <div id="atrasadosVazio" class="banner ok" style="margin:12px 16px" hidden>Nenhuma mensalidade em atraso. Tudo em dia.</div>
+      <div class="tblwrap" id="atrasadosWrap"><table class="list stack">
+        <thead><tr><th>Aluno</th><th>Meses em aberto (clique para registrar)</th><th class="num">Atraso mais antigo</th><th class="num">Total (R$)</th><th></th></tr></thead>
+        <tbody id="atrasadosBody"></tbody>
+      </table></div>
+    </div>
+
     <div class="panel">
-      <div class="tblwrap"><table class="list">
-        <thead><tr><th>Aluno</th><th class="num">Mensalidade (R$)</th><th>Status</th><th>Pago em</th><th>Forma</th><th></th></tr></thead>
+      <div class="ph">
+        <h2 id="mensTitulo">Mensalidades do mês</h2>
+        <span class="spacer"></span>
+        <div class="tools">
+          <div class="seg" id="mensFiltro" role="group" aria-label="Filtrar situação"></div>
+          <input type="search" id="mensBusca" placeholder="Buscar aluno" aria-label="Buscar aluno ou responsável" oninput="setMensBusca(this.value)">
+        </div>
+      </div>
+      <div class="tblwrap"><table class="list stack">
+        <thead><tr><th>Aluno</th><th>Vencimento</th><th class="num">Mensalidade (R$)</th><th>Situação</th><th>Pagamento</th><th></th></tr></thead>
         <tbody id="mensalidadesBody"></tbody>
       </table></div>
+    </div>
+
+    <div class="setup" id="setupControle">
+      <span>Controle de pagamentos a partir de</span>
+      <input type="month" id="inicioControle" aria-label="Início do controle de pagamentos" onchange="setInicioControle(this.value)">
+      <span>— meses anteriores sem pagamento registrado não contam como atraso.</span>
     </div>
   </section>
 
@@ -315,12 +368,12 @@ input[type=date],input[type=month],input[type=text],input[type=tel],input[type=n
   </div>
 </div>
 
-<!-- modal: dar baixa mensalidade -->
+<!-- modal: registrar pagamento de mensalidade -->
 <div class="ov" id="baixaModal" hidden onclick="if(event.target===this) fecharBaixa()">
   <div class="modal">
     <div class="mh"><h2>Registrar pagamento — mensalidade</h2><button class="x" onclick="fecharBaixa()" aria-label="Fechar">×</button></div>
     <div class="mb">
-      <div class="kv"><dt>Aluno</dt><dd id="baixaAlunoNome"></dd><dt>Mês</dt><dd id="baixaMes"></dd></div>
+      <div class="kv"><dt>Aluno</dt><dd id="baixaAlunoNome"></dd><dt>Mês</dt><dd id="baixaMes"></dd><dt>Vencimento</dt><dd id="baixaVenc"></dd></div>
       <div class="g2">
         <div class="f"><label>Data do pagamento</label><input type="date" id="baixaData"></div>
         <div class="f"><label>Valor (R$)</label><input type="number" min="0" step="1" id="baixaValor"></div>
@@ -385,18 +438,19 @@ const LS_KEY = 'b12-escola-proto-v2';
 const LS_MONTH_KEY = LS_KEY + '-month';
 const LS_ROLE_KEY = LS_KEY + '-role';
 const PCT_MENSALIDADE = 0.25, PCT_EVENTOS = 0.25;
-const DUE_DAY = 10; // mesmo padrão da Gestão de quadras: sem baixa até o dia 10 pesa como atrasado
+const DUE_DAY = 10; // mesmo padrão da Gestão de quadras: sem pagamento até o dia 10 pesa como atrasado
 
 function seed(){
   return {
     alunos:[{id:'a1', nome:'João da Silva (exemplo)', matricula:'2026-10-05', mensalidade:200, status:'Ativo',
-      responsavel:'Maria da Silva (exemplo)', cpf:'000.000.000-00', rg:'00.000.000-0',
+      responsavel:'Maria da Silva (exemplo)', telefone:'(48) 90000-0000', cpf:'000.000.000-00', rg:'00.000.000-0',
       endereco:'Rua Exemplo, 123 — Campeche, Florianópolis/SC', emergenciaNome:'Maria da Silva', emergenciaTelefone:'(48) 90000-0000'}],
     // cobrancas: baixa de mensalidade por aluno x mês. chave = `${alunoId}__${mes}`
     cobrancas:{ 'a1__2026-10': {valor:200, data:'2026-10-10', forma:'Pix'} },
     kits:[{id:'k1', data:'2026-10-05', mes:'2026-10', aluno:'João da Silva (exemplo)', valor:320, forma:'Pix'}],
     eventos:[{id:'e1', data:'2026-10-18', mes:'2026-10', nome:'Colônia de férias (exemplo)', participantes:20, valor:1500}],
     repasse:{'2026-10':{status:'Pendente', dataPagamento:''}},
+    inicioControle:'2026-10',
   };
 }
 
@@ -442,7 +496,10 @@ function addMonths(m, delta){
   const d = new Date(Date.UTC(y, mo-1+delta, 1));
   return d.getUTCFullYear() + '-' + String(d.getUTCMonth()+1).padStart(2,'0');
 }
-function todayISO(){ return new Date().toISOString().slice(0,10); }
+function todayISO(){ // data local (Brasil), não UTC
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
 function todayMonth(){ return mesFromDate(todayISO()); }
 function brl(v){ return (v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0}); }
 function fmtDate(d){
@@ -477,7 +534,7 @@ const TABS = [
 ];
 function tabCount(id){
   if(id==='alunos') return state.alunos.length;
-  if(id==='mensalidades') return alunosAtivosNoMes(activeMonth).length;
+  if(id==='mensalidades'){ const n = calcAtrasos().nAlunos; return n>0 ? n : ''; } // só aparece quando há atraso
   if(id==='kits') return state.kits.length;
   if(id==='eventos') return state.eventos.length;
   return '';
@@ -486,7 +543,9 @@ function renderTabs(){
   const row = document.getElementById('tabrow');
   row.innerHTML = TABS.map(t=>{
     const count = tabCount(t.id);
-    return `<button aria-current="${t.id===currentTab}" onclick="selectTab('${t.id}')">${t.label}${count!==''?`<span class="count">${count}</span>`:''}</button>`;
+    const bad = t.id==='mensalidades' && count!=='';
+    const tip = bad ? ` title="${count} aluno(s) com mensalidade em atraso"` : '';
+    return `<button aria-current="${t.id===currentTab}" onclick="selectTab('${t.id}')"${tip}>${t.label}${count!==''?`<span class="count${bad?' bad':''}">${count}</span>`:''}</button>`;
   }).join('');
 }
 let currentTab = (location.hash||'').replace('#','') || 'resumo';
@@ -578,6 +637,7 @@ function renderAlunoModal(){
     body.innerHTML = `
       <div class="kv">
         <dt>Responsável</dt><dd>${a.responsavel||'—'}</dd>
+        <dt>WhatsApp do responsável</dt><dd>${a.telefone||'—'}</dd>
         <dt>CPF</dt><dd>${a.cpf||'—'}</dd>
         <dt>RG</dt><dd>${a.rg||'—'}</dd>
         <dt>Endereço</dt><dd>${a.endereco||'—'}</dd>
@@ -605,7 +665,10 @@ function renderAlunoModal(){
       ${campo('Mensalidade (R$)','mensalidade',a.mensalidade,{type:'number'})}
       ${campo('Status','status','',{type:'select', options:`<option ${a.status==='Ativo'?'selected':''}>Ativo</option><option ${a.status==='Inativo'?'selected':''}>Inativo</option>`})}
     </div>
-    ${campo('Responsável','responsavel',a.responsavel||'')}
+    <div class="g2">
+      ${campo('Responsável','responsavel',a.responsavel||'')}
+      ${campo('WhatsApp do responsável','telefone',a.telefone||'',{type:'tel',placeholder:'(48) 90000-0000'})}
+    </div>
     <div class="g2">
       ${campo('CPF','cpf',a.cpf||'',{placeholder:'000.000.000-00'})}
       ${campo('RG','rg',a.rg||'')}
@@ -628,7 +691,7 @@ function salvarAlunoModal(){
     nome, matricula: body.querySelector('[name=matricula]').value,
     mensalidade: +body.querySelector('[name=mensalidade]').value || 0,
     status: body.querySelector('[name=status]').value,
-    responsavel: val('responsavel'), cpf: val('cpf'), rg: val('rg'), endereco: val('endereco'),
+    responsavel: val('responsavel'), telefone: val('telefone'), cpf: val('cpf'), rg: val('rg'), endereco: val('endereco'),
     emergenciaNome: val('emergenciaNome'), emergenciaTelefone: val('emergenciaTelefone'),
   };
   if(alunoModalMode==='new'){
@@ -648,11 +711,21 @@ function confirmarRemoverAluno(id){
   save(); renderAll();
 }
 
-// ── mensalidades (baixa por aluno x mês) ────────────────────────────
+// ── mensalidades: controle de pagamentos e atrasos ─────────────────
+function inicioControle(){
+  if(state.inicioControle && /^\d{4}-\d{2}$/.test(state.inicioControle)) return state.inicioControle;
+  const ms = state.alunos.map(a=>(a.matricula||'').slice(0,7)).filter(Boolean).sort();
+  return ms[0] || todayMonth();
+}
+function setInicioControle(v){
+  if(role!=='escola' || !/^\d{4}-\d{2}$/.test(v||'')) return;
+  state.inicioControle = v; save(); renderAll();
+}
 function alunoAtivoNoMes(a, mes){
   if(a.matricula && a.matricula.slice(0,7) > mes) return false; // ainda não matriculado nesse mês
   if(a.status==='Inativo' && a.dataSaida && a.dataSaida.slice(0,7) < mes) return false; // já tinha saído
-  if(a.status==='Inativo' && !a.dataSaida) return mes <= todayMonth() ? true : false; // sem data de saída informada: conta até hoje
+  // inativo sem data de saída: só aparece nos meses em que existe pagamento (não acumula dívida)
+  if(a.status==='Inativo' && !a.dataSaida) return !!state.cobrancas[a.id+'__'+mes];
   return true;
 }
 function alunosAtivosNoMes(mes){
@@ -661,40 +734,225 @@ function alunosAtivosNoMes(mes){
 function cobrancaDe(alunoId, mes){
   return state.cobrancas[alunoId+'__'+mes] || null;
 }
-function statusMensalidade(alunoId, mes){
-  const c = cobrancaDe(alunoId, mes);
-  if(c) return 'Pago';
-  if(mes < todayMonth()) return 'Atrasado';
-  if(mes === todayMonth() && new Date().getDate() > DUE_DAY) return 'Atrasado';
-  return 'Pendente';
+function pad2(n){ return String(n).padStart(2,'0'); }
+function vencimentoISO(mes){ return mes + '-' + pad2(DUE_DAY); }
+function diffDias(aISO, bISO){ // a - b, em dias
+  const [ya,ma,da] = aISO.split('-').map(Number), [yb,mb,db] = bISO.split('-').map(Number);
+  return Math.round((Date.UTC(ya,ma-1,da) - Date.UTC(yb,mb-1,db)) / 86400000);
 }
+function diasAtraso(mes){ return diffDias(todayISO(), vencimentoISO(mes)); } // >0 = já venceu
+function fmtDM(iso){ const [,m,d] = iso.split('-'); return d+'/'+m; }
+
+// situação de uma mensalidade: Pago | Atrasado | A vencer | Sem controle (antes do início do controle)
+function statusMensalidade(alunoId, mes){
+  if(cobrancaDe(alunoId, mes)) return 'Pago';
+  if(mes < inicioControle()) return 'Sem controle';
+  return diasAtraso(mes) > 0 ? 'Atrasado' : 'A vencer';
+}
+// todos os meses em atraso, agrupados por aluno (independe do mês navegado)
+function mesesEmAbertoDe(a){
+  const ini = inicioControle(), hoje = todayMonth();
+  let m = (a.matricula||'').slice(0,7) || hoje;
+  if(m < ini) m = ini;
+  const out = [];
+  for(let i=0; m <= hoje && i<240; i++, m = addMonths(m,1)){
+    if(alunoAtivoNoMes(a, m) && statusMensalidade(a.id, m)==='Atrasado'){
+      out.push({mes:m, valor:a.mensalidade, dias:diasAtraso(m)});
+    }
+  }
+  return out;
+}
+function calcAtrasos(){
+  const porAluno = [];
+  state.alunos.forEach(a=>{
+    const meses = mesesEmAbertoDe(a);
+    if(meses.length) porAluno.push({aluno:a, meses, total:meses.reduce((s,x)=>s+x.valor,0), maisAntigo:Math.max(...meses.map(x=>x.dias))});
+  });
+  porAluno.sort((x,y)=>y.maisAntigo-x.maisAntigo || x.aluno.nome.localeCompare(y.aluno.nome,'pt-BR'));
+  return {
+    porAluno,
+    nAlunos: porAluno.length,
+    nMensalidades: porAluno.reduce((s,x)=>s+x.meses.length,0),
+    total: porAluno.reduce((s,x)=>s+x.total,0),
+  };
+}
+
+// WhatsApp
+function foneWhats(a){
+  const d = ((a.telefone || a.emergenciaTelefone || '')+'').replace(/\D/g,'');
+  if(d.length < 10) return '';
+  return (d.length<=11 ? '55'+d : d);
+}
+function fmtFone(t){
+  const d = (t||'').toString().replace(/\D/g,'').replace(/^55(?=\d{10,11}$)/,'');
+  if(d.length===11) return `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;
+  if(d.length===10) return `(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`;
+  return (t||'').toString();
+}
+function primeiroNome(s){ return ((s||'').replace(' (exemplo)','').trim().split(/\s+/)[0]) || ''; }
+function mensagemCobranca(a, meses){
+  const nome = a.nome.replace(' (exemplo)','');
+  const resp = primeiroNome(a.responsavel);
+  const lista = meses.map(x=>`• ${mesLabelExt(x.mes)} — ${brl(x.valor)} (venceu em ${fmtDM(vencimentoISO(x.mes))})`).join('\n');
+  const total = meses.reduce((s,x)=>s+x.valor,0);
+  return `Olá${resp?', '+resp:''}! Aqui é da escola Meninos da Vila Florianópolis - Santos FC.\n\n`
+    + (meses.length===1 ? `A mensalidade de ${nome} ainda não consta como paga:\n` : `As mensalidades de ${nome} ainda não constam como pagas:\n`)
+    + `${lista}\n`
+    + (meses.length>1 ? `Total: ${brl(total)}\n` : '')
+    + `\nSe já pagou, é só nos enviar o comprovante. Obrigado!`;
+}
+function linkCobranca(a, meses){
+  const fone = foneWhats(a);
+  if(!fone) return '';
+  return 'https://wa.me/'+fone+'?text='+encodeURIComponent(mensagemCobranca(a, meses));
+}
+function btnCobrar(a, meses, small){
+  const href = linkCobranca(a, meses);
+  const cls = 'btn'+(small?' sm':'');
+  return href
+    ? `<a class="${cls}" href="${href}" target="_blank" rel="noopener" title="Abrir WhatsApp com a mensagem pronta">Cobrar</a>`
+    : `<a class="${cls} disabled" title="Cadastre o WhatsApp do responsável no cadastro do aluno" aria-disabled="true">Cobrar</a>`;
+}
+function copyText(texto, btn, okMsg){
+  const old = btn.textContent;
+  const ok = ()=>{ btn.textContent = okMsg||'Copiado!'; setTimeout(()=>btn.textContent=old, 1600); };
+  const fail = ()=>{ btn.textContent = 'Não copiou — selecione manualmente'; setTimeout(()=>btn.textContent=old, 2200); };
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(texto).then(ok).catch(fail); }
+    else { fail(); }
+  }catch(e){ fail(); }
+}
+function copiarListaAtrasados(){
+  const at = calcAtrasos();
+  const btn = document.getElementById('btnCopiarAtrasados');
+  if(!at.nAlunos){ copyText('Nenhuma mensalidade em atraso.', btn); return; }
+  const linhas = at.porAluno.map(x=>{
+    const nome = x.aluno.nome.replace(' (exemplo)','');
+    const fone = fmtFone(x.aluno.telefone || x.aluno.emergenciaTelefone || '');
+    return `• ${nome} — ${x.meses.map(m=>mesLabel(m.mes)).join(', ')} — ${brl(x.total)} (${x.maisAntigo} dias)`
+      + (x.aluno.responsavel ? ` · ${x.aluno.responsavel.replace(' (exemplo)','')}${fone?' '+fone:''}` : (fone?' · '+fone:''));
+  });
+  copyText(`Mensalidades em atraso — ${fmtDate(todayISO())}\n${linhas.join('\n')}\nTotal: ${brl(at.total)} (${at.nAlunos} aluno${at.nAlunos>1?'s':''})`, btn);
+}
+
+// filtros da tabela do mês
+let mensFiltro = 'todos', mensBusca = '';
+function setMensFiltro(f){ mensFiltro = f; renderMensalidades(); }
+function setMensBusca(v){ mensBusca = v||''; renderMensTabela(); }
+function norm(s){ return (s||'').toString().normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(); }
+
+function linhasDoMes(mes){
+  return alunosAtivosNoMes(mes).map(a=>{
+    const st = statusMensalidade(a.id, mes);
+    return {a, st, c:cobrancaDe(a.id, mes), anteriores: mesesEmAbertoDe(a).filter(x=>x.mes < mes).length};
+  });
+}
+const ORDEM_ST = {'Atrasado':0, 'A vencer':1, 'Sem controle':2, 'Pago':3};
+
 function renderMensalidades(){
-  const body = document.getElementById('mensalidadesBody');
   const mes = activeMonth;
-  const alunos = alunosAtivosNoMes(mes);
   const canEdit = role==='escola';
-  if(!alunos.length){
-    body.innerHTML = `<tr><td colspan="6" class="empty">Nenhum aluno ativo em ${mesLabelExt(mes)}.</td></tr>`;
+  const linhas = linhasDoMes(mes);
+  const at = calcAtrasos();
+
+  // cartões do mês
+  const soma = arr => arr.reduce((s,l)=>s+l.a.mensalidade,0);
+  const pagos = linhas.filter(l=>l.st==='Pago'), avencer = linhas.filter(l=>l.st==='A vencer'),
+        atrasM = linhas.filter(l=>l.st==='Atrasado');
+  const recebido = pagos.reduce((s,l)=>s+(l.c?l.c.valor:0),0);
+  const previsto = soma(linhas);
+  const plural = (n,s,p)=> n+' '+(n===1?s:p);
+  document.getElementById('mensStats').innerHTML = `
+    <div class="stat ok"><div class="lbl">Recebido em ${mesLabel(mes)}</div><div class="v">${brl(recebido)}</div><div class="s">${pagos.length} de ${plural(linhas.length,'aluno','alunos')} · previsto ${brl(previsto)}</div></div>
+    <div class="stat"><div class="lbl">A receber (no prazo)</div><div class="v">${brl(soma(avencer))}</div><div class="s">${plural(avencer.length,'aluno','alunos')} · vence dia ${DUE_DAY}</div></div>
+    <div class="stat ${atrasM.length?'bad':''}"><div class="lbl">Em atraso neste mês</div><div class="v">${brl(soma(atrasM))}</div><div class="s">${plural(atrasM.length,'aluno','alunos')}</div></div>
+    <div class="stat ${at.nAlunos?'bad':''}"><div class="lbl">Atraso acumulado</div><div class="v">${brl(at.total)}</div><div class="s">${at.nAlunos?`${plural(at.nMensalidades,'mensalidade','mensalidades')} · ${plural(at.nAlunos,'aluno','alunos')}`:'tudo em dia'}</div></div>`;
+
+  // painel de atrasos (todos os meses)
+  const vazio = document.getElementById('atrasadosVazio'), wrap = document.getElementById('atrasadosWrap');
+  const btnCop = document.getElementById('btnCopiarAtrasados');
+  document.getElementById('atrasadosResumo').textContent = at.nAlunos ? `${plural(at.nAlunos,'aluno','alunos')} · ${brl(at.total)}` : '';
+  vazio.hidden = !!at.nAlunos; wrap.hidden = !at.nAlunos; btnCop.hidden = !at.nAlunos;
+  document.getElementById('atrasadosBody').innerHTML = at.porAluno.map(x=>{
+    const a = x.aluno;
+    const nomeTag = a.id==='a1' ? ' <span class="example-tag">(exemplo)</span>' : '';
+    const fone = fmtFone(a.telefone || a.emergenciaTelefone || '');
+    const chips = x.meses.map(m=> canEdit
+      ? `<button class="chip" title="Registrar pagamento de ${mesLabelExt(m.mes)}" onclick="abrirBaixaModal('${a.id}','${m.mes}')">${mesLabel(m.mes)} · ${brl(m.valor)}</button>`
+      : `<span class="chip">${mesLabel(m.mes)} · ${brl(m.valor)}</span>`).join('');
+    return `<tr>
+      <td>${a.nome}${nomeTag}<div class="sub">${a.responsavel ? a.responsavel.replace(' (exemplo)','') : 'sem responsável cadastrado'}${fone?' · '+fone:''}</div></td>
+      <td data-label="Meses em aberto"><div class="chips">${chips}</div></td>
+      <td class="num bad-txt" data-label="Atraso mais antigo">${plural(x.maisAntigo,'dia','dias')}</td>
+      <td class="num" data-label="Total" style="font-weight:700">${brl(x.total)}</td>
+      <td>${canEdit ? btnCobrar(a, x.meses, true) : ''}</td>
+    </tr>`;
+  }).join('');
+
+  // filtros
+  const cont = {todos:linhas.length, avencer:avencer.length, atrasados:atrasM.length, pagos:pagos.length};
+  const defs = [['todos','Todos'],['atrasados','Atrasados'],['avencer','A vencer'],['pagos','Pagos']];
+  document.getElementById('mensFiltro').innerHTML = defs.map(([k,l])=>
+    `<button aria-pressed="${mensFiltro===k}" onclick="setMensFiltro('${k}')">${l} (${cont[k]})</button>`).join('');
+  document.getElementById('mensTitulo').textContent = 'Mensalidades de ' + mesLabelExt(mes);
+  document.getElementById('dueDayTxt').textContent = DUE_DAY;
+
+  // início do controle
+  const ini = document.getElementById('inicioControle');
+  if(ini){ ini.value = inicioControle(); ini.disabled = !canEdit; }
+  renderMensTabela();
+}
+
+function renderMensTabela(){
+  const body = document.getElementById('mensalidadesBody');
+  const mes = activeMonth, canEdit = role==='escola';
+  let linhas = linhasDoMes(mes);
+  const total = linhas.length;
+  if(mensFiltro==='atrasados') linhas = linhas.filter(l=>l.st==='Atrasado');
+  else if(mensFiltro==='avencer') linhas = linhas.filter(l=>l.st==='A vencer');
+  else if(mensFiltro==='pagos') linhas = linhas.filter(l=>l.st==='Pago');
+  const q = norm(mensBusca.trim());
+  if(q) linhas = linhas.filter(l=> norm(l.a.nome).includes(q) || norm(l.a.responsavel).includes(q));
+  linhas.sort((x,y)=> ORDEM_ST[x.st]-ORDEM_ST[y.st] || x.a.nome.localeCompare(y.a.nome,'pt-BR'));
+
+  if(!linhas.length){
+    const msg = !total ? `Nenhum aluno ativo em ${mesLabelExt(mes)}.`
+      : q ? 'Nenhum aluno encontrado com essa busca.'
+      : mensFiltro==='atrasados' ? 'Ninguém em atraso neste mês.'
+      : mensFiltro==='avencer' ? 'Ninguém aguardando vencimento neste mês.'
+      : mensFiltro==='pagos' ? 'Nenhum pagamento registrado neste mês ainda.' : 'Nada para mostrar.';
+    body.innerHTML = `<tr><td colspan="6" class="empty">${msg}</td></tr>`;
     return;
   }
-  body.innerHTML = alunos.map(a=>{
-    const c = cobrancaDe(a.id, mes);
-    const st = statusMensalidade(a.id, mes);
-    const pillCls = st==='Pago' ? 'ok' : st==='Atrasado' ? 'bad' : 'warn';
+  body.innerHTML = linhas.map(({a, st, c, anteriores})=>{
+    const pillCls = st==='Pago' ? 'ok' : st==='Atrasado' ? 'bad' : st==='A vencer' ? 'warn' : 'mute';
     const nomeTag = a.id==='a1' ? ' <span class="example-tag">(exemplo)</span>' : '';
-    const acao = !canEdit ? ''
-      : st==='Pago' ? `<button class="btn sm ghost" onclick="desfazerBaixa('${a.id}','${mes}')">Desfazer</button>`
-      : `<button class="btn sm pri" onclick="abrirBaixaModal('${a.id}','${mes}')">Registrar pagamento</button>`;
+    const dias = st==='Atrasado' ? diasAtraso(mes) : 0;
+    const pillTxt = st==='Atrasado' ? `Atrasado · ${dias} ${dias===1?'dia':'dias'}` : st;
+    const resp = a.responsavel ? a.responsavel.replace(' (exemplo)','') : '';
+    const subAnt = anteriores ? `<div class="late-note">+ ${anteriores} ${anteriores===1?'mês anterior':'meses anteriores'} em aberto</div>` : '';
+    let pagto = '—';
+    if(c){
+      const dd = diffDias(c.data, vencimentoISO(mes));
+      pagto = `${fmtDate(c.data)} · ${c.forma}` + (dd>0 ? `<div class="late-note">pago com ${dd} ${dd===1?'dia':'dias'} de atraso</div>` : '');
+    }
+    let acao = '';
+    if(canEdit){
+      if(st==='Pago') acao = `<button class="btn sm ghost" onclick="desfazerBaixa('${a.id}','${mes}')">Desfazer pagamento</button>`;
+      else if(st==='Atrasado') acao = `<span class="row" style="gap:6px;flex-wrap:nowrap">${btnCobrar(a, [{mes, valor:a.mensalidade}], true)}<button class="btn sm pri" onclick="abrirBaixaModal('${a.id}','${mes}')">Registrar pagamento</button></span>`;
+      else acao = `<button class="btn sm pri" onclick="abrirBaixaModal('${a.id}','${mes}')">Registrar pagamento</button>`;
+    }
     return `<tr>
-      <td>${a.nome}${nomeTag}</td>
-      <td class="num">${brl(a.mensalidade)}</td>
-      <td><span class="pill ${pillCls}">${st}</span></td>
-      <td>${c ? fmtDate(c.data) : '—'}</td>
-      <td>${c ? c.forma : '—'}</td>
+      <td>${a.nome}${nomeTag}<div class="sub">${resp}</div>${subAnt}</td>
+      <td data-label="Vencimento">${fmtDM(vencimentoISO(mes))}</td>
+      <td class="num" data-label="Mensalidade">${brl(a.mensalidade)}</td>
+      <td data-label="Situação"><span class="pill ${pillCls}">${pillTxt}</span></td>
+      <td data-label="Pagamento">${pagto}</td>
       <td>${acao}</td>
     </tr>`;
   }).join('');
 }
+
 let baixaCtx = null;
 function abrirBaixaModal(alunoId, mes){
   const a = state.alunos.find(x=>x.id===alunoId);
@@ -702,6 +960,7 @@ function abrirBaixaModal(alunoId, mes){
   baixaCtx = {alunoId, mes};
   document.getElementById('baixaAlunoNome').textContent = a.nome.replace(' (exemplo)','');
   document.getElementById('baixaMes').textContent = mesLabelExt(mes);
+  document.getElementById('baixaVenc').textContent = fmtDate(vencimentoISO(mes));
   document.getElementById('baixaData').value = todayISO();
   document.getElementById('baixaValor').value = a.mensalidade;
   document.getElementById('baixaForma').value = 'Pix';
@@ -792,6 +1051,9 @@ function monthsInUse(){
   state.kits.forEach(k=>k.mes && s.add(k.mes));
   state.eventos.forEach(e=>e.mes && s.add(e.mes));
   Object.keys(state.repasse).forEach(m=>s.add(m));
+  // todos os meses do início do controle até o mês atual (assim um mês sem nenhum pagamento também aparece)
+  const hoje = todayMonth();
+  for(let m = inicioControle(), i=0; m <= hoje && i<240; m = addMonths(m,1), i++) s.add(m);
   return [...s].sort().reverse();
 }
 function resumoForMonth(m){
@@ -815,11 +1077,13 @@ function renderResumo(){
   const m = activeMonth;
   const r = resumoForMonth(m);
   const st = (state.repasse[m]||{}).status || 'Pendente';
+  const atr = calcAtrasos();
   document.getElementById('resumoTiles').innerHTML = `
     <div class="stat"><div class="lbl">Mês selecionado</div><div class="v" style="text-transform:capitalize">${mesLabelExt(m)}</div></div>
     <div class="stat"><div class="lbl">Alunos pagantes</div><div class="v">${r.nAlunos}</div></div>
     <div class="stat"><div class="lbl">Repasse devido</div><div class="v accent">${brl(r.total)}</div></div>
     <div class="stat"><div class="lbl">Status do repasse</div><div class="v"><span class="pill ${statusInfo(st).cls}">${st}</span></div></div>
+    <div class="stat ${atr.nAlunos?'bad':''}"><div class="lbl">Mensalidades em atraso</div><div class="v">${brl(atr.total)}</div><div class="s">${atr.nAlunos?`${atr.nMensalidades} ${atr.nMensalidades===1?'mensalidade':'mensalidades'} · ${atr.nAlunos} ${atr.nAlunos===1?'aluno':'alunos'}`:'tudo em dia'}</div></div>
   `;
 
   const months = monthsInUse();
@@ -837,7 +1101,8 @@ function renderResumo(){
       ? `<input type="date" value="${rep.dataPagamento||''}" style="width:132px" onchange="setRepasseField('${mo}','dataPagamento',this.value)">`
       : fmtDate(rep.dataPagamento);
     const activeRow = mo===m ? 'style="background:var(--surface-2)"' : '';
-    const alunosTxt = ro.nAlunos + (ro.nAlunos===1 ? ' aluno pagante' : ' alunos pagantes');
+    const abertos = mo <= todayMonth() ? alunosAtivosNoMes(mo).filter(a=>statusMensalidade(a.id,mo)==='Atrasado').length : 0;
+    const alunosTxt = ro.nAlunos + (ro.nAlunos===1 ? ' aluno pagante' : ' alunos pagantes') + (abertos ? ` · <span class="bad-txt">${abertos} em atraso</span>` : '');
     return `<tr ${activeRow}>
       <td data-label="Mês"><a href="javascript:void 0" onclick="jumpTo('${mo}')" style="text-decoration:none;font-weight:700">${mesLabel(mo)}</a><div class="sub">${alunosTxt} · kit ${brl(ro.receitaKit)} (sem repasse)</div></td>
       <td class="num" data-label="Mensalidades">${brl(ro.receitaMensalidade)}<div class="sub">repasse ${brl(ro.repasseMensalidade)}</div></td>
