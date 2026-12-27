@@ -46,9 +46,10 @@ header .wrap{display:flex;align-items:center;gap:18px;padding-block:12px;flex-wr
 .brand b{color:var(--accent)}
 .brand small{font-stretch:100%;font-weight:500;font-size:12px;color:var(--muted);letter-spacing:.08em;margin-left:6px}
 nav{display:flex;gap:4px;overflow-x:auto;flex:1}
-nav button{border:0;background:none;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:600;color:var(--muted);white-space:nowrap}
+nav button{flex:none;border:0;background:none;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:600;color:var(--muted);white-space:nowrap}
 nav button:hover{background:var(--surface-2);color:var(--fg)}
 nav button[aria-current=true]{background:var(--fg);color:var(--bg)}
+@media(max-width:700px){header .wrap{gap:8px;padding-block:10px}nav{flex-basis:100%;scrollbar-width:none}nav::-webkit-scrollbar{display:none}nav button{flex:1 0 auto;padding:9px 10px}#who{display:none}}
 </style>
 <div class="proto"><div class="wrap" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center"><b style="letter-spacing:.1em;font-size:11px">EQUIPE</b><span id="sync">Conectando ao banco…</span><span style="flex:1"></span><span id="who"></span><a href="../" style="color:#C9D3E6">← Área da Arena</a><button type="button" id="sair" style="background:none;border:1px solid #4A5263;color:#C9D3E6;border-radius:6px;padding:2px 10px;cursor:pointer">Sair</button></div></div>
 <div class="wrap" id="deny" hidden style="padding-block:40px">Seu login não tem acesso a este painel. <a href="../">Voltar à Área da Arena</a></div>
@@ -94,6 +95,16 @@ tr:last-child td{border-bottom:0}
 .num{text-align:right;white-space:nowrap}
 .scroll{overflow-x:auto}
 .neg{color:var(--bad)}
+@media(max-width:640px){
+ .stack thead{display:none}
+ .stack tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;padding:14px 16px;border-bottom:1px solid var(--line)}
+ .stack tr:last-child{border-bottom:0}
+ .stack td{border:0;padding:0;text-align:left;white-space:normal}
+ .stack td::before{content:attr(data-l);display:block;font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+ .stack td.full{grid-column:1/-1}
+ .stack td.full::before,.stack td.nol::before{display:none}
+ .stack td:empty{display:none}
+}
 .note{border-left:3px solid var(--accent);background:var(--accent-soft);padding:10px 14px;border-radius:0 10px 10px 0;font-size:13.5px}
 .acts{display:flex;flex-wrap:wrap;gap:6px}
 .acts span{background:var(--surface-2);border-radius:6px;padding:3px 8px;font-size:12.5px}
@@ -178,24 +189,24 @@ function vFech(){
   <div class="panel stat"><span class="l">Já pago</span><span class="v" style="color:var(--ok)">${brl(pago)}</span><span class="s">${rs.filter(r=>r.f.pago).length} de ${rs.length} pessoas</span></div>
   <div class="panel stat"><span class="l">Extras lançados</span><span class="v">${brl(rs.reduce((s,r)=>s+r.ex,0))}</span><span class="s">antes de comanda e vale</span></div>
  </div>
- <section class="panel"><div class="scroll"><table>
+ <section class="panel"><div class="scroll"><table class="stack">
   <thead><tr><th>Pessoa</th><th class="num">Extras</th><th class="num">Comanda</th><th class="num">Vale</th><th class="num">A pagar</th><th>Situação</th><th></th></tr></thead>
   <tbody>${rs.map(r=>`<tr>
-   <td><b>${esc(r.p.nome)}</b><br><small class="muted">${doMes(S.m,r.p.id).length} serviços</small></td>
-   <td class="num">${brl(r.ex)}</td>
-   <td class="num ${r.f.comanda?'neg':'muted'}">${r.f.comanda?'− '+brl(r.f.comanda):'—'}</td>
-   <td class="num ${r.f.vale?'neg':'muted'}">${r.f.vale?'− '+brl(r.f.vale):'—'}</td>
-   <td class="num"><b>${brl(r.liq)}</b></td>
-   <td>${r.f.pago?`<span class="pill ok">Pago ${dia(r.f.pago.data).dd}</span><br><small class="muted">${brl(r.f.pago.valor)} · ${esc(r.f.pago.forma)}</small>`:r.ex?'<span class="pill warn">Pendente</span>':'<span class="pill ex">Sem serviços</span>'}</td>
-   <td class="num">${r.f.pago?`<button class="btn sm" data-pay="${r.p.id}">Ver</button>`:r.ex?`<button class="btn sm pri" data-pay="${r.p.id}">Registrar pagamento</button>`:''}</td>
+   <td class="full nol"><b>${esc(r.p.nome)}</b> <small class="muted">· ${(n=>n+(n===1?' serviço':' serviços'))(doMes(S.m,r.p.id).length)}</small></td>
+   <td class="num" data-l="Extras">${brl(r.ex)}</td>
+   <td data-l="Comanda" class="num ${r.f.comanda?'neg':'muted'}">${r.f.comanda?'− '+brl(r.f.comanda):'—'}</td>
+   <td data-l="Vale" class="num ${r.f.vale?'neg':'muted'}">${r.f.vale?'− '+brl(r.f.vale):'—'}</td>
+   <td class="num" data-l="A pagar"><b>${brl(r.liq)}</b></td>
+   <td data-l="Situação">${r.f.pago?`<span class="pill ok">Pago ${dia(r.f.pago.data).dd}</span><br><small class="muted">${brl(r.f.pago.valor)} · ${esc(r.f.pago.forma)}</small>`:r.ex?'<span class="pill warn">Pendente</span>':'<span class="pill ex">Sem serviços</span>'}</td>
+   <td class="num full nol">${r.f.pago?`<button class="btn sm" data-pay="${r.p.id}">Ver</button>`:r.ex?`<button class="btn sm pri" data-pay="${r.p.id}">Registrar pagamento</button>`:''}</td>
   </tr>`).join('')}</tbody></table></div></section>
  <div class="note">Pagamento em <b>dinheiro</b> não aparece em extrato: por enquanto lance a despesa no Financeiro como hoje (o lançamento automático vem na próxima versão). Pagamento por <b>Pix</b> já entra pelo extrato do banco.</div>`;
 }
 
 function vPess(){
  return `<div class="row"><h1>Pessoas</h1><span class="sp"></span><button class="btn" data-np="">+ Nova pessoa</button></div>
- <section class="panel"><div class="scroll"><table><thead><tr><th>Nome</th><th>Tipo</th><th>Paga em</th><th>Serviços e valor padrão</th><th>Situação</th></tr></thead>
- <tbody>${pessoas.slice().sort((a,b)=>b.ativo-a.ativo).map(p=>`<tr style="${p.ativo?'':'opacity:.6'}"><td><b>${esc(p.nome)}</b></td><td>${TIPOS[p.tipo]}</td><td>${esc(p.forma)}</td><td><div class="acts">${p.acts.map(([a,v])=>`<span>${esc(a)} · ${brl(v)}</span>`).join('')}</div></td><td class="num">${p.ativo?'<span class="pill ok">Ativo</span>':'<span class="pill ex">Inativo</span>'} <button class="btn sm" data-tog="${p.id}">${p.ativo?'Desativar':'Reativar'}</button></td></tr>`).join('')}</tbody></table></div></section>
+ <section class="panel"><div class="scroll"><table class="stack"><thead><tr><th>Nome</th><th>Tipo</th><th>Paga em</th><th>Serviços e valor padrão</th><th>Situação</th></tr></thead>
+ <tbody>${pessoas.slice().sort((a,b)=>b.ativo-a.ativo).map(p=>`<tr style="${p.ativo?'':'opacity:.6'}"><td class="full nol"><b>${esc(p.nome)}</b></td><td data-l="Tipo">${TIPOS[p.tipo]}</td><td data-l="Paga em">${esc(p.forma)}</td><td class="full" data-l="Serviços"><div class="acts">${p.acts.map(([a,v])=>`<span>${esc(a)} · ${brl(v)}</span>`).join('')}</div></td><td class="num full nol">${p.ativo?'<span class="pill ok">Ativo</span>':'<span class="pill ex">Inativo</span>'} <button class="btn sm" data-tog="${p.id}">${p.ativo?'Desativar':'Reativar'}</button></td></tr>`).join('')}</tbody></table></div></section>
  <p class="muted" style="margin:0">Um free que não trabalhou mais é só desativar: ele some da lista de lançar e dos meses seguintes, mas o histórico dos meses em que trabalhou continua igual. Se voltar, é só reativar. O valor padrão já vem preenchido ao lançar e pode ser mudado no dia. Salários fixos continuam fora daqui.</p>`;
 }
 
