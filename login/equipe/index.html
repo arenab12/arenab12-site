@@ -196,7 +196,7 @@ function vPess(){
  return `<div class="row"><h1>Pessoas</h1><span class="sp"></span><button class="btn" data-np="">+ Nova pessoa</button></div>
  <section class="panel"><div class="scroll"><table><thead><tr><th>Nome</th><th>Tipo</th><th>Paga em</th><th>Serviços e valor padrão</th><th>Situação</th></tr></thead>
  <tbody>${pessoas.slice().sort((a,b)=>b.ativo-a.ativo).map(p=>`<tr style="${p.ativo?'':'opacity:.6'}"><td><b>${esc(p.nome)}</b></td><td>${TIPOS[p.tipo]}</td><td>${esc(p.forma)}</td><td><div class="acts">${p.acts.map(([a,v])=>`<span>${esc(a)} · ${brl(v)}</span>`).join('')}</div></td><td class="num">${p.ativo?'<span class="pill ok">Ativo</span>':'<span class="pill ex">Inativo</span>'} <button class="btn sm" data-tog="${p.id}">${p.ativo?'Desativar':'Reativar'}</button></td></tr>`).join('')}</tbody></table></div></section>
- <p class="muted" style="margin:0">Um free que não trabalhou mais é só desativar: ele some da lista de lançar e dos meses seguintes, mas o histórico dos meses em que trabalhou continua igual. Se voltar, é só reativar. O valor padrão já vem preenchido ao lançar e pode ser mudado no dia. O salário fixo do Darlan continua fora daqui.</p>`;
+ <p class="muted" style="margin:0">Um free que não trabalhou mais é só desativar: ele some da lista de lançar e dos meses seguintes, mas o histórico dos meses em que trabalhou continua igual. Se voltar, é só reativar. O valor padrão já vem preenchido ao lançar e pode ser mudado no dia. Salários fixos continuam fora daqui.</p>`;
 }
 
 // ── banco (Supabase): tabela equipe_docs, uma linha por pessoa, serviço e fechamento ──
